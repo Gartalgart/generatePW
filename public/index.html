@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Generateur de Mots de Passe</title>
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+    <meta http-equiv="Pragma" content="no-cache">
+    <meta http-equiv="Expires" content="0">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #0f0f1a;
+            color: #e0e0e0;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .container {
+            background: #1a1a2e;
+            border: 1px solid #2a2a4a;
+            border-radius: 12px;
+            padding: 40px;
+            width: 100%;
+            max-width: 560px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+        }
+
+        h1 {
+            text-align: center;
+            font-size: 1.4rem;
+            color: #a0a0ff;
+            margin-bottom: 30px;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+        }
+
+        .controls {
+            display: flex;
+            gap: 16px;
+            margin-bottom: 24px;
+            flex-wrap: wrap;
+        }
+
+        .control-group {
+            flex: 1;
+            min-width: 120px;
+        }
+
+        label {
+            display: block;
+            font-size: 0.85rem;
+            color: #8888aa;
+            margin-bottom: 6px;
+        }
+
+        input[type="number"] {
+            width: 100%;
+            padding: 10px 12px;
+            background: #12121f;
+            border: 1px solid #2a2a4a;
+            border-radius: 6px;
+            color: #e0e0e0;
+            font-size: 1rem;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+
+        input[type="number"]:focus {
+            border-color: #6060cc;
+        }
+
+        .btn-generate {
+            width: 100%;
+            padding: 14px;
+            background: linear-gradient(135deg, #4040aa, #6060cc);
+            color: #fff;
+            border: none;
+            border-radius: 8px;
+            font-size: 1.05rem;
+            font-weight: 600;
+            cursor: pointer;
+            letter-spacing: 1px;
+            transition: opacity 0.2s, transform 0.1s;
+            margin-bottom: 24px;
+        }
+
+        .btn-generate:hover {
+            opacity: 0.9;
+        }
+
+        .btn-generate:active {
+            transform: scale(0.98);
+        }
+
+        .results {
+            background: #12121f;
+            border: 1px solid #2a2a4a;
+            border-radius: 8px;
+            padding: 16px;
+            min-height: 60px;
+            display: none;
+        }
+
+        .results.visible {
+            display: block;
+        }
+
+        .pw-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 8px 0;
+            border-bottom: 1px solid #1e1e35;
+        }
+
+        .pw-row:last-child {
+            border-bottom: none;
+        }
+
+        .pw-label {
+            font-size: 0.8rem;
+            color: #6666aa;
+            margin-right: 12px;
+            white-space: nowrap;
+        }
+
+        .pw-value {
+            font-family: 'Consolas', 'Courier New', monospace;
+            font-size: 0.95rem;
+            color: #c0ffc0;
+            word-break: break-all;
+            flex: 1;
+            user-select: all;
+        }
+
+        .btn-copy {
+            background: none;
+            border: 1px solid #3a3a5a;
+            color: #8888cc;
+            padding: 4px 10px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 0.75rem;
+            margin-left: 10px;
+            white-space: nowrap;
+            transition: background 0.2s, color 0.2s;
+        }
+
+        .btn-copy:hover {
+            background: #2a2a4a;
+            color: #aaaaff;
+        }
+
+        .btn-copy.copied {
+            color: #80ff80;
+            border-color: #80ff80;
+        }
+
+        .warning {
+            color: #ffaa44;
+            font-size: 0.82rem;
+            text-align: center;
+            margin-bottom: 16px;
+            display: none;
+        }
+
+        .warning.visible {
+            display: block;
+        }
+
+        .footer {
+            text-align: center;
+            margin-top: 20px;
+            font-size: 0.72rem;
+            color: #444466;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Generateur de Mots de Passe</h1>
+
+        <div class="controls">
+            <div class="control-group">
+                <label for="length">Longueur</label>
+                <input type="number" id="length" value="24" min="4" max="128">
+            </div>
+            <div class="control-group">
+                <label for="count">Nombre</label>
+                <input type="number" id="count" value="1" min="1" max="20">
+            </div>
+        </div>
+
+        <div class="warning" id="warning"></div>
+
+        <button class="btn-generate" id="generateBtn">Generer</button>
+
+        <div class="results" id="results"></div>
+
+        <div class="footer">Aucune donnee sauvegardee &mdash; tout reste en memoire volatile</div>
+    </div>
+
+    <script>
+        (function () {
+            "use strict";
+
+            // --- Anti-stockage : nettoyer tout cache/storage au chargement et periodiquement ---
+            function purgeStorage() {
+                try { localStorage.clear(); } catch (_) {}
+                try { sessionStorage.clear(); } catch (_) {}
+                if (window.caches) {
+                    caches.keys().then(function (names) {
+                        names.forEach(function (name) { caches.delete(name); });
+                    });
+                }
+                // Supprimer tous les cookies du domaine
+                document.cookie.split(";").forEach(function (c) {
+                    document.cookie = c.trim().split("=")[0] +
+                        "=;expires=Thu, 01 Jan 1970 00:00:00 GMT;path=/";
+                });
+            }
+
+            purgeStorage();
+            setInterval(purgeStorage, 30000); // toutes les 30 secondes
+
+            // Nettoyer a la fermeture
+            window.addEventListener("beforeunload", function () {
+                purgeStorage();
+                var results = document.getElementById("results");
+                if (results) results.innerHTML = "";
+            });
+
+            // --- Generation de mot de passe (meme logique que le script Python) ---
+            var LOWERCASE = "abcdefghijklmnopqrstuvwxyz";
+            var UPPERCASE = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+            var DIGITS = "0123456789";
+            // punctuation sans les quotes problematiques (", ', `)
+            var SYMBOLS = "!#$%&()*+,-./:;<=>?@[\\]^_{|}~";
+
+            function secureRandomInt(max) {
+                var array = new Uint32Array(1);
+                crypto.getRandomValues(array);
+                return array[0] % max;
+            }
+
+            function secureChoice(chars) {
+                return chars[secureRandomInt(chars.length)];
+            }
+
+            function shuffleArray(arr) {
+                for (var i = arr.length - 1; i > 0; i--) {
+                    var j = secureRandomInt(i + 1);
+                    var tmp = arr[i];
+                    arr[i] = arr[j];
+                    arr[j] = tmp;
+                }
+                return arr;
+            }
+
+            function generatePassword(length) {
+                if (length < 12) length = 12;
+
+                var pw = [
+                    secureChoice(LOWERCASE),
+                    secureChoice(UPPERCASE),
+                    secureChoice(DIGITS),
+                    secureChoice(SYMBOLS)
+                ];
+
+                var all = LOWERCASE + UPPERCASE + DIGITS + SYMBOLS;
+                for (var i = 0; i < length - 4; i++) {
+                    pw.push(secureChoice(all));
+                }
+
+                shuffleArray(pw);
+                return pw.join("");
+            }
+
+            // --- UI ---
+            var generateBtn = document.getElementById("generateBtn");
+            var resultsDiv = document.getElementById("results");
+            var warningDiv = document.getElementById("warning");
+            var lengthInput = document.getElementById("length");
+            var countInput = document.getElementById("count");
+
+            generateBtn.addEventListener("click", function () {
+                var length = parseInt(lengthInput.value, 10) || 24;
+                var count = parseInt(countInput.value, 10) || 1;
+
+                if (count > 20) count = 20;
+                if (count < 1) count = 1;
+
+                warningDiv.classList.remove("visible");
+                if (length < 12) {
+                    warningDiv.textContent =
+                        "Un mot de passe de moins de 12 caracteres n'est pas considere comme complexe. Longueur ajustee a 12.";
+                    warningDiv.classList.add("visible");
+                    length = 12;
+                    lengthInput.value = 12;
+                }
+
+                resultsDiv.innerHTML = "";
+
+                for (var i = 0; i < count; i++) {
+                    var pw = generatePassword(length);
+
+                    var row = document.createElement("div");
+                    row.className = "pw-row";
+
+                    var lbl = document.createElement("span");
+                    lbl.className = "pw-label";
+                    lbl.textContent = "#" + String(i + 1).padStart(2, "0");
+
+                    var val = document.createElement("span");
+                    val.className = "pw-value";
+                    val.textContent = pw;
+
+                    var btn = document.createElement("button");
+                    btn.className = "btn-copy";
+                    btn.textContent = "Copier";
+                    btn.addEventListener("click", (function (text, button) {
+                        return function () {
+                            navigator.clipboard.writeText(text).then(function () {
+                                button.textContent = "Copie !";
+                                button.classList.add("copied");
+                                setTimeout(function () {
+                                    button.textContent = "Copier";
+                                    button.classList.remove("copied");
+                                }, 1500);
+                            });
+                        };
+                    })(pw, btn));
+
+                    row.appendChild(lbl);
+                    row.appendChild(val);
+                    row.appendChild(btn);
+                    resultsDiv.appendChild(row);
+                }
+
+                resultsDiv.classList.add("visible");
+            });
+        })();
+    </script>
+</body>
+</html>
